@@ -45,7 +45,7 @@ const API = {
   createDeal: "/deals/create", //                   POST -> create a deal (adjust if your controller prefix differs)
   leads: "/Leads/list?page=0&size=200", //          GET  -> page of leads
   moveDeal: (dealId) => `/deals/${dealId}`, //  PUT  -> { stageId }
-  completeActivity: (activityId) => `/activity/${activityId}/complete`, // PUT -> mark done (assumption)
+  patchActivity: (activityId) => `/activity/${activityId}`, // PATCH -> update activity
 };
 
 const CURRENCY = "INR";
@@ -989,7 +989,9 @@ export default function DealsPage() {
     }));
 
     try {
-      await axiosInstance.put(API.completeActivity(activityId));
+      await axiosInstance.patch(API.patchActivity(activityId), {
+        activityStatus: DONE_STATUS,
+      });
       setSuccess("Activity marked as done.");
     } catch (err) {
       console.error("Complete activity error:", err);

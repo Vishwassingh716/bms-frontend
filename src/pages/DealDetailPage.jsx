@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router";
 
 import {
   ArrowLeft, Check, X, Phone, Mail, MapPin, Star, Globe,
-  LoaderCircle, RefreshCw, CalendarDays, Pencil,
+  LoaderCircle, RefreshCw, CalendarDays, CalendarClock, Pencil, Plus,
+  Link2, ClipboardList, Clock3, CircleCheck, Filter,
 } from "lucide-react";
 
 import InstagramIcon from "@mui/icons-material/Instagram";
@@ -14,6 +15,7 @@ import axiosInstance from "../api/axiosInstance";
 
 const API = {
   deal: (dealId) => `/deals/${dealId}`,
+  activities: "/activity",
 };
 
 const CURRENCY = "INR";
@@ -158,38 +160,161 @@ function Fields({ items }) {
   );
 }
 
-function ActivityItem({ activity, isLast }) {
-  const done = activity.activityStatus === "COMPLETED";
-  const cancelled = activity.activityStatus === "CANCELLED";
-  const late = activity.activityStatus === "PENDING" && !!activity.assignedAt && new Date(activity.assignedAt) < new Date();
-  const dot = late ? "bg-white ring-2 ring-inset ring-red-500" : done ? "bg-emerald-600 text-white" : cancelled ? "bg-slate-200 text-slate-500" : "bg-white ring-2 ring-inset ring-amber-400";
+function ActivityItem({ activity, isLast, onMarkDone, onSaveNotes, updating, notesUpdating }) {
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState(activity.notes || "");
+  const status = activity.activityStatus || "PENDING";
+  const done = status === "COMPLETED";
+  const cancelled = status === "CANCELLED";
+  const late =
+    status === "PENDING" &&
+    !!activity.assignedAt &&
+    new Date(activity.assignedAt) < new Date();
+
+  const statusLabel = late ? "Overdue" : humanize(status);
+  const statusStyle = late
+    ? "border-red-200 bg-red-50 text-red-700"
+    : done
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : cancelled
+        ? "border-slate-200 bg-slate-100 text-slate-600"
+        : "border-amber-200 bg-amber-50 text-amber-700";
+
+  const TypeIcon = done ? CircleCheck : cancelled ? X : CalendarClock;
 
   return (
-    <li className="relative flex gap-4 pb-6 last:pb-0">
-      {!isLast && <span className="absolute bottom-0 left-[9px] top-6 w-px bg-slate-200" />}
-      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${dot}`}>
-        {done && <Check size={12} />}
-        {cancelled && <X size={12} />}
+    <li className="relative flex gap-3 pb-4 last:pb-0">
+      {!isLast && (
+        <span className="absolute bottom-0 left-[15px] top-8 w-px bg-slate-200" />
+      )}
+      <span
+        className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+          done
+            ? "bg-emerald-100 text-emerald-700"
+            : cancelled
+              ? "bg-slate-100 text-slate-500"
+              : late
+                ? "bg-red-100 text-red-700"
+                : "bg-amber-100 text-amber-700"
+        }`}
+      >
+        <TypeIcon size={15} />
       </span>
-      <div className="min-w-0 flex-1">
-        <h3 className="break-words text-sm font-semibold">
-          {activity.name || humanize(activity.activityTypeName || "Activity")}
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
-          {humanize(activity.activityTypeName || "Activity")}, {humanize(activity.activityStatus || "Unknown").toLowerCase()}
-          {late && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-700">Overdue</span>}
+
+      <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="break-words text-sm font-semibold text-slate-900">
+              {activity.name || humanize(activity.activityTypeName || "Activity")}
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              {humanize(activity.activityTypeName || "Activity")}
+            </p>
+          </div>
+          <span className={`shrink-0 rounded-full border px-2 py-1 text-[11px] font-semibold ${statusStyle}`}>
+            {statusLabel}
+          </span>
+        </div>
+
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+          <Clock3 size={13} />
+          {formatDateTime(activity.assignedAt)}
         </p>
-        <p className="mt-1 text-xs text-slate-500">{formatDateTime(activity.assignedAt)}</p>
+
         {activity.completedAt && (
-          <p className="mt-1 text-xs text-emerald-700">Completed {formatDateTime(activity.completedAt)}</p>
+          <p className="mt-1 text-xs text-emerald-700">
+            Completed {formatDateTime(activity.completedAt)}
+          </p>
         )}
-        {activity.notes && (
-          <p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{activity.notes}</p>
-        )}
+
+        <div className="mt-3">
+          {editingNotes ? (
+            <div className="space-y-2">
+              <textarea
+                autoFocus
+                rows={3}
+                maxLength={2000}
+                value={notesDraft}
+                onChange={(event) => setNotesDraft(event.target.value)}
+                placeholder="Add notes about this activity..."
+                className={INPUT}
+                aria-label="Activity notes"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotesDraft(activity.notes || "");
+                    setEditingNotes(false);
+                  }}
+                  disabled={notesUpdating}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await onSaveNotes(activity.id, notesDraft);
+                      setEditingNotes(false);
+                    } catch {
+                      // Keep the editor open so the user can retry.
+                    }
+                  }}
+                  disabled={notesUpdating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  {notesUpdating && <LoaderCircle size={13} className="animate-spin" />}
+                  {notesUpdating ? "Saving..." : "Save notes"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingNotes(true)}
+              className={`block w-full rounded-lg bg-slate-50 p-3 text-left text-sm leading-6 hover:bg-slate-100 ${FOCUS}`}
+              title="Click to edit activity notes"
+            >
+              {activity.notes ? (
+                <span className="whitespace-pre-wrap break-words text-slate-600">{activity.notes}</span>
+              ) : (
+                <span className="text-slate-400">+ Add notes</span>
+              )}
+              <span className="ml-2 text-xs font-medium text-emerald-700">Edit</span>
+            </button>
+          )}
+        </div>
+
         {activity.link && (
-          <a href={activity.link} target="_blank" rel="noreferrer" className={`mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline ${FOCUS}`}>
+          <a
+            href={activity.link}
+            target="_blank"
+            rel="noreferrer"
+            className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline ${FOCUS}`}
+          >
+            <Link2 size={13} />
             Open activity link
           </a>
+        )}
+
+        {status === "PENDING" && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => onMarkDone(activity.id)}
+              disabled={updating}
+              className={`inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`}
+            >
+              {updating ? (
+                <LoaderCircle size={14} className="animate-spin" />
+              ) : (
+                <Check size={14} />
+              )}
+              {updating ? "Updating..." : "Mark as done"}
+            </button>
+          </div>
         )}
       </div>
     </li>
@@ -210,6 +335,21 @@ export default function DealDetailPage() {
   const [draft, setDraft] = useState(null); // null = not editing
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  const [activityFormOpen, setActivityFormOpen] = useState(false);
+  const [activitySaving, setActivitySaving] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [activitySuccess, setActivitySuccess] = useState("");
+  const [activityActionError, setActivityActionError] = useState("");
+  const [activityUpdatingId, setActivityUpdatingId] = useState(null);
+  const [activityFilter, setActivityFilter] = useState("ALL");
+  const [activityDraft, setActivityDraft] = useState({
+    title: "",
+    activityTypeName: "TASK",
+    assignedAt: "",
+    link: "",
+    notes: "",
+  });
 
   const fetchDeal = useCallback(async () => {
     if (!dealId) {
@@ -283,6 +423,24 @@ export default function DealDetailPage() {
   const time = (a) => (a.assignedAt ? new Date(a.assignedAt).getTime() : 0);
   const sortedActivities = [...activities].sort((a, b) => time(b) - time(a));
   const completedCount = activities.filter((a) => a.activityStatus === "COMPLETED").length;
+  const pendingCount = activities.filter((a) => a.activityStatus === "PENDING").length;
+  const overdueCount = activities.filter(
+    (a) => a.activityStatus === "PENDING" && a.assignedAt && new Date(a.assignedAt) < new Date()
+  ).length;
+
+  const filteredActivities = sortedActivities.filter((activity) => {
+    if (activityFilter === "COMPLETED") return activity.activityStatus === "COMPLETED";
+    if (activityFilter === "OVERDUE") {
+      return activity.activityStatus === "PENDING" &&
+        activity.assignedAt &&
+        new Date(activity.assignedAt) < new Date();
+    }
+    if (activityFilter === "UPCOMING") {
+      return activity.activityStatus === "PENDING" &&
+        (!activity.assignedAt || new Date(activity.assignedAt) >= new Date());
+    }
+    return true;
+  });
   const ratingLabel = getRatingLabel(deal.rating);
   const overdue = isOverdue(deal.expectedClosingDate);
 
@@ -345,6 +503,92 @@ export default function DealDetailPage() {
   };
 
   const change = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
+
+  const changeActivity = (key) => (event) => {
+    setActivityDraft((current) => ({ ...current, [key]: event.target.value }));
+  };
+
+  const createActivity = async (event) => {
+    event.preventDefault();
+
+    const title = activityDraft.title.trim();
+    const activityTypeName = activityDraft.activityTypeName.trim();
+
+    if (!title || !activityTypeName) {
+      setActivityError("Activity title and type are required.");
+      return;
+    }
+
+    const payload = {
+      title,
+      activityTypeName,
+      dealId: deal.id || dealId,
+      pipelineId: deal.pipelineId || deal.pipeline?.id || null,
+      assignedAt: activityDraft.assignedAt || null,
+      link: activityDraft.link.trim() || null,
+      notes: activityDraft.notes.trim() || null,
+      icon: "calendar",
+      color: "emerald",
+    };
+
+    try {
+      setActivitySaving(true);
+      setActivityError("");
+      setActivitySuccess("");
+
+      await axiosInstance.post(API.activities, payload);
+
+      setActivityDraft({
+        title: "",
+        activityTypeName: "TASK",
+        assignedAt: "",
+        link: "",
+        notes: "",
+      });
+      setActivityFormOpen(false);
+      setActivitySuccess("Activity created successfully.");
+      await fetchDeal();
+    } catch (err) {
+      setActivityError(getErrorMessage(err));
+    } finally {
+      setActivitySaving(false);
+    }
+  };
+
+  const saveActivityNotes = async (activityId, notes) => {
+    try {
+      setActivityUpdatingId(`notes-${activityId}`);
+      setActivityActionError("");
+
+      await axiosInstance.patch(`${API.activities}/${activityId}`, {
+        notes: notes.trim() || null,
+      });
+
+      await fetchDeal();
+    } catch (err) {
+      setActivityActionError(getErrorMessage(err));
+      throw err;
+    } finally {
+      setActivityUpdatingId(null);
+    }
+  };
+
+  const markActivityDone = async (activityId) => {
+    try {
+      setActivityUpdatingId(activityId);
+      setActivityActionError("");
+
+      await axiosInstance.patch(`${API.activities}/${activityId}`, {
+        activityStatus: "COMPLETED",
+      });
+
+      await fetchDeal();
+    } catch (err) {
+      setActivityActionError(getErrorMessage(err));
+    } finally {
+      setActivityUpdatingId(null);
+    }
+  };
 
   /* ----------------------------- UI ----------------------------- */
 
@@ -492,15 +736,201 @@ export default function DealDetailPage() {
           </>
         )}
 
-        <Card title={`Activity (${activities.length})`}>
-          {sortedActivities.length ? (
-            <ol>
-              {sortedActivities.map((activity, index) => (
-                <ActivityItem key={activity.id} activity={activity} isLast={index === sortedActivities.length - 1} />
+        <Card title="Activity timeline">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm text-slate-500">
+                {activities.length} total {activities.length === 1 ? "activity" : "activities"}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
+                  {pendingCount} pending
+                </span>
+                <span className="rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700">
+                  {overdueCount} overdue
+                </span>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
+                  {completedCount} completed
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActivityFormOpen((open) => !open);
+                setActivityError("");
+                setActivitySuccess("");
+              }}
+              className={primary}
+            >
+              {activityFormOpen ? <X size={15} /> : <Plus size={15} />}
+              {activityFormOpen ? "Close" : "Create activity"}
+            </button>
+          </div>
+
+          {activitySuccess && (
+            <p role="status" className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              {activitySuccess}
+            </p>
+          )}
+
+          {activityActionError && (
+            <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {activityActionError}
+            </p>
+          )}
+
+          {activityFormOpen && (
+            <form
+              onSubmit={createActivity}
+              className="mb-5 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <ClipboardList size={16} className="text-emerald-700" />
+                New activity
+              </div>
+
+              {activityError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {activityError}
+                </p>
+              )}
+
+              <label className="block text-xs font-medium text-slate-600">
+                Activity title *
+                <input
+                  required
+                  maxLength={150}
+                  value={activityDraft.title}
+                  onChange={changeActivity("title")}
+                  placeholder="e.g. Follow up with client"
+                  className={INPUT}
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-slate-600">
+                  Activity type *
+                  <input
+                    required
+                    maxLength={60}
+                    value={activityDraft.activityTypeName}
+                    onChange={changeActivity("activityTypeName")}
+                    placeholder="e.g. CALL, MEETING, TASK"
+                    className={INPUT}
+                  />
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600">
+                  Due date and time
+                  <input
+                    type="datetime-local"
+                    value={activityDraft.assignedAt}
+                    onChange={changeActivity("assignedAt")}
+                    className={INPUT}
+                  />
+                </label>
+              </div>
+
+              <label className="block text-xs font-medium text-slate-600">
+                Activity link
+                <input
+                  type="url"
+                  value={activityDraft.link}
+                  onChange={changeActivity("link")}
+                  placeholder="https://..."
+                  className={INPUT}
+                />
+              </label>
+
+              <label className="block text-xs font-medium text-slate-600">
+                Notes
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={activityDraft.notes}
+                  onChange={changeActivity("notes")}
+                  placeholder="Add context or an outcome to remember..."
+                  className={INPUT}
+                />
+              </label>
+
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivityFormOpen(false);
+                    setActivityError("");
+                  }}
+                  disabled={activitySaving}
+                  className={button}
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={activitySaving} className={primary}>
+                  {activitySaving ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <Plus size={15} />
+                  )}
+                  {activitySaving ? "Creating..." : "Save activity"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="mb-4 flex items-center gap-2">
+            <Filter size={14} className="shrink-0 text-slate-400" />
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ["ALL", "All"],
+                ["UPCOMING", "Upcoming"],
+                ["OVERDUE", "Overdue"],
+                ["COMPLETED", "Completed"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setActivityFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    activityFilter === value
+                      ? "bg-emerald-700 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredActivities.length ? (
+            <ol className="space-y-1">
+              {filteredActivities.map((activity, index) => (
+                <ActivityItem
+                  key={activity.id}
+                  activity={activity}
+                  isLast={index === filteredActivities.length - 1}
+                  onMarkDone={markActivityDone}
+                  onSaveNotes={saveActivityNotes}
+                  updating={activityUpdatingId === activity.id}
+                  notesUpdating={activityUpdatingId === `notes-${activity.id}`}
+                />
               ))}
             </ol>
           ) : (
-            <Empty>Activities for this deal will appear here.</Empty>
+            <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center">
+              <CalendarDays size={22} className="mx-auto text-slate-300" />
+              <p className="mt-2 text-sm font-medium text-slate-700">
+                {activities.length ? "No activities in this filter" : "No activities yet"}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {activities.length
+                  ? "Choose another filter to see more activities."
+                  : "Create an activity to keep track of the next step for this deal."}
+              </p>
+            </div>
           )}
         </Card>
       </main>
