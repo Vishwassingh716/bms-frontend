@@ -15,17 +15,14 @@ const DashboardPage = () => {
   return (
     <div className="p-6">
             <h1 className="text-2xl font-bold">
-                Welcome to SeamLess
+                Welcome to OneSpace
             </h1>
 
-            <p>User ID: {user.userId}</p>
-            <p>Tenant ID: {user.tenantId}</p>
-            <p>Tenant: {user.tenant}</p>
-            <p>user: {user.username}</p>
+            Dashboard COMING SOON
 
 
 
-            <p>Roles: {user.roles?.join(', ')}</p>
+            {/* <p>Roles: {user.roles?.join(', ')}</p> */}
 
            
         </div>
