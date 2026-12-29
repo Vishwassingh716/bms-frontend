@@ -10,7 +10,7 @@ import React from 'react'
 import { useGLTF } from '@react-three/drei'
 
 const Workspace = (props) => {
-  const { nodes, materials } = useGLTF('/src/assets/models/scene.gltf')
+  const { nodes, materials } = useGLTF('/models/scene.gltf')
   return (
     <group {...props} dispose={null}>
       <group position={[3.263, 0.076, -2.193]} rotation={[0, 0.187, 0]} scale={0.531}>
