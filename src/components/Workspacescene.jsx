@@ -2,7 +2,7 @@
 import { Suspense, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Center } from '@react-three/drei';
-import Workspace from '../models/workspace';
+import Workspace from '../models/Workspace';
 
 function AnimatedWorkspace() {
   const ref = useRef();
