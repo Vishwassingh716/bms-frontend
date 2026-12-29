@@ -765,7 +765,7 @@ export default function DealDetailPage() {
               className={primary}
             >
               {activityFormOpen ? <X size={15} /> : <Plus size={15} />}
-              {activityFormOpen ? "Close" : "Create activity"}
+              {activityFormOpen ? "" : ""}
             </button>
           </div>
 
