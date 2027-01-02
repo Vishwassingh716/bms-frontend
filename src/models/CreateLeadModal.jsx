@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   X,
@@ -15,6 +14,7 @@ import {
   FileText,
   LoaderCircle,
   Check,
+  CircleAlert,
 } from "lucide-react";
 
 import InstagramIcon from "@mui/icons-material/Instagram";
@@ -41,12 +41,14 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
   const [customFields, setCustomFields] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
 
   if (!open) return null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const handleRating = (rating) => {
@@ -76,6 +78,7 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
     setForm({ ...initialForm });
     setCustomFields([]);
     setError("");
+    setFieldErrors({});
   };
 
   const handleClose = () => {
@@ -88,8 +91,20 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
     e.preventDefault();
     setError("");
 
-    if (!form.name.trim()) {
-      setError("Lead name is required.");
+    const errors = {};
+    const email = form.emailId.trim();
+
+    if (!form.name.trim()) errors.name = "Lead name is required.";
+
+    if (!email) errors.emailId = "Email address is required.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      errors.emailId = "Enter a valid email address.";
+
+    setFieldErrors(errors);
+
+    const firstInvalid = Object.keys(errors)[0];
+    if (firstInvalid) {
+      e.target.elements[firstInvalid].focus();
       return;
     }
 
@@ -154,6 +169,22 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
     </label>
   );
 
+  const errorClass = (field) =>
+    fieldErrors[field]
+      ? "!border-[#d9695a] focus:!ring-[#d9695a]/15"
+      : "";
+
+  const fieldError = (field) =>
+    fieldErrors[field] && (
+      <p
+        role="alert"
+        className="flex items-center gap-1.5 text-xs font-medium text-[#a64d40]"
+      >
+        <CircleAlert size={14} />
+        {fieldErrors[field]}
+      </p>
+    );
+
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0c1e17]/40 p-3 backdrop-blur-sm sm:p-6"
@@ -191,7 +222,7 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
             {error && (
               <div className="rounded-xl border border-[#e6c9c2] bg-[#f4e7e4] px-4 py-3 text-sm text-[#a64d40]">
@@ -212,7 +243,7 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
                       className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${iconClass}`}
                     />
                     <input
-                      className={`${inputClass} pl-11`}
+                      className={`${inputClass} pl-11 ${errorClass("name")}`}
                       name="name"
                       value={form.name}
                       onChange={handleChange}
@@ -220,6 +251,7 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
                       required
                     />
                   </div>
+                  {fieldError("name")}
                 </div>
 
                 <div className="space-y-2">
@@ -241,21 +273,23 @@ const CreateLeadModal = ({ open, onClose, onCreated }) => {
                 </div>
 
                 <div className="space-y-2">
-                  {fieldLabel("Email address")}
+                  {fieldLabel("Email address", true)}
                   <div className="relative">
                     <Mail
                       size={17}
                       className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${iconClass}`}
                     />
                     <input
-                      className={`${inputClass} pl-11`}
+                      className={`${inputClass} pl-11 ${errorClass("emailId")}`}
                       type="email"
                       name="emailId"
                       value={form.emailId}
                       onChange={handleChange}
                       placeholder="name@example.com"
+                      required
                     />
                   </div>
+                  {fieldError("emailId")}
                 </div>
 
                 <div className="space-y-2">

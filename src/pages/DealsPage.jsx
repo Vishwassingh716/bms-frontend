@@ -871,6 +871,7 @@ export default function DealsPage() {
     if (!dealForm.name.trim()) return setError("Deal name is required.");
     if (!dealForm.stageId) return setError("Choose a stage.");
 
+    // Both are {} when no rows are added, and null only for duplicate names.
     const customFields = rowsToMap(dealForm.customFields);
     if (customFields === null) return setError("Custom field names must be unique.");
 
@@ -902,8 +903,8 @@ export default function DealsPage() {
         address: text(dealForm.address),
         notes: text(dealForm.notes),
 
-        customFields: Object.keys(customFields).length ? customFields : null,
-        deliverableFields: Object.keys(deliverableFields).length ? deliverableFields : null,
+        customFields,
+        deliverableFields,
       });
 
       await fetchBoard(selectedPipeline);
@@ -1147,9 +1148,6 @@ export default function DealsPage() {
           <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-5 text-center">
             <Workflow size={32} className="mb-3 text-slate-400" />
             <h2 className="text-base font-semibold">Create your first pipeline</h2>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
-              A pipeline holds the stages your deals move through, from first contact to close.
-            </p>
             <button
               onClick={() => setModal("pipeline")}
               className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
@@ -1162,9 +1160,6 @@ export default function DealsPage() {
           <div className="flex min-h-[360px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-5 text-center">
             <Layers3 size={32} className="mb-3 text-slate-400" />
             <h2 className="text-base font-semibold">Add the first stage</h2>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
-              Stages like Qualified, Proposal and Negotiation show where each deal stands.
-            </p>
             <button
               onClick={openStageModal}
               className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
@@ -1413,8 +1408,7 @@ export default function DealsPage() {
                       );
                     })}
 
-                    
-{stageDeals.length === 0 && (
+                    {stageDeals.length === 0 && (
                       <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-500">
                         {query ? "No matching deals" : "Drop a deal here"}
                       </p>
@@ -1447,7 +1441,6 @@ export default function DealsPage() {
       {modal === "pipeline" && (
         <Modal
           title="Create pipeline"
-          subtitle="A pipeline is the set of stages your deals move through."
           onClose={closeModal}
           onSubmit={handleCreatePipeline}
           submitLabel={saving ? "Creating..." : "Create pipeline"}
@@ -1512,7 +1505,7 @@ export default function DealsPage() {
             />
           </Field>
 
-          <Field label="Position" hint="Stages are shown left to right in this order.">
+          <Field label="Position">
             <input
               type="number"
               min="0"
@@ -1547,9 +1540,6 @@ export default function DealsPage() {
               onClear={() => setDealForm((f) => ({ ...f, leadId: "" }))}
               onCreate={() => setLeadModal(true)}
             />
-            <span className="block text-xs text-slate-500">
-              Picking a lead fills in the contact details below. Can't find them? Create a new lead.
-            </span>
           </div>
 
           <Field label="Deal name">
@@ -1617,9 +1607,6 @@ export default function DealsPage() {
               value={dealForm.rating}
               onChange={(rating) => setDealForm((p) => ({ ...p, rating }))}
             />
-            <span className="block text-xs text-slate-500">
-              4-5 shows as hot, 3 as warm and 1-2 as cold on the board.
-            </span>
           </div>
 
           <p className="border-t border-slate-200 pt-4 text-sm font-semibold text-slate-900">
@@ -1685,7 +1672,6 @@ export default function DealsPage() {
           <div className="space-y-5 border-t border-slate-200 pt-4">
             <PairRows
               label="Custom fields"
-              hint="Extra details you want to keep on this deal."
               rows={dealForm.customFields}
               onChange={(customFields) => setDealForm((p) => ({ ...p, customFields }))}
               keyPlaceholder="Field name, e.g. Industry"
@@ -1695,7 +1681,6 @@ export default function DealsPage() {
 
             <PairRows
               label="Deliverables"
-              hint="Things you owe the client, with a due date and time."
               rows={dealForm.deliverables}
               onChange={(deliverables) => setDealForm((p) => ({ ...p, deliverables }))}
               valueType="datetime-local"
